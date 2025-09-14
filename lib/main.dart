@@ -91,11 +91,10 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       darkTheme: ThemeData.dark().copyWith(
-        textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
-        primaryTextTheme: GoogleFonts.interTextTheme(
+        textTheme: GoogleFonts.montserratTextTheme(ThemeData.dark().textTheme),
+        primaryTextTheme: GoogleFonts.montserratTextTheme(
           ThemeData.dark().primaryTextTheme,
         ),
-
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(elevation: 0),
         ),
@@ -103,11 +102,10 @@ class MyApp extends StatelessWidget {
         cardTheme: const CardThemeData(elevation: 0),
       ),
       theme: ThemeData.light().copyWith(
-        textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme),
-        primaryTextTheme: GoogleFonts.interTextTheme(
+        textTheme: GoogleFonts.montserratTextTheme(ThemeData.light().textTheme),
+        primaryTextTheme: GoogleFonts.montserratTextTheme(
           ThemeData.light().primaryTextTheme,
         ),
-
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(elevation: 0),
         ),

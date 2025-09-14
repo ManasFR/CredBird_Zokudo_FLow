@@ -54,7 +54,7 @@ class _LoginSignupViewState extends State<LoginSignupView>
       CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
     );
     _animationController.forward();
-    
+
     // Fetch countries when widget initializes
     _fetchCountries();
   }
@@ -68,40 +68,40 @@ class _LoginSignupViewState extends State<LoginSignupView>
   }
 
   Future<void> _fetchCountries() async {
-  setState(() {
-    _isLoadingCountries = true;
-  });
+    setState(() {
+      _isLoadingCountries = true;
+    });
 
-  try {
-    final response = await http.get(
-      Uri.parse('https://restcountries.com/v3.1/all?fields=name'),
-    );
+    try {
+      final response = await http.get(
+        Uri.parse('https://restcountries.com/v3.1/all?fields=name'),
+      );
 
-    if (response.statusCode == 200) {
-      final List<dynamic> data = json.decode(response.body);
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        setState(() {
+          _countries =
+              data.map((country) {
+                return {'name': country['name']['common'] as String};
+              }).toList();
+
+          // Sort countries alphabetically
+          _countries.sort((a, b) => a['name'].compareTo(b['name']));
+
+          // Set India as default selected country
+          _selectedCountry = 'India';
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching countries: $e');
+      _showErrorSnackbar(context, 'Failed to load countries');
+    } finally {
       setState(() {
-        _countries = data.map((country) {
-          return {
-            'name': country['name']['common'] as String,
-          };
-        }).toList();
-        
-        // Sort countries alphabetically
-        _countries.sort((a, b) => a['name'].compareTo(b['name']));
-        
-        // Set India as default selected country
-        _selectedCountry = 'India';
+        _isLoadingCountries = false;
       });
     }
-  } catch (e) {
-    debugPrint('Error fetching countries: $e');
-    _showErrorSnackbar(context, 'Failed to load countries');
-  } finally {
-    setState(() {
-      _isLoadingCountries = false;
-    });
   }
-}
+
   Future<void> _storeSignupInSupabase(String email, String country) async {
     final authViewModel = Provider.of<AuthViewModel>(context, listen: false);
     try {
@@ -204,9 +204,7 @@ class _LoginSignupViewState extends State<LoginSignupView>
                     child: SingleChildScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: size.height,
-                        ),
+                        constraints: BoxConstraints(minHeight: size.height),
                         child: Padding(
                           padding: const EdgeInsets.all(24.0),
                           child: Column(
@@ -254,7 +252,7 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                 keyboardType: TextInputType.emailAddress,
                               ),
                               const SizedBox(height: 16),
-                              
+
                               // Show password field only for login
                               if (isLogin) ...[
                                 _buildTextField(
@@ -272,20 +270,21 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                     ),
                                     onPressed: () {
                                       setState(() {
-                                        _isPasswordVisible = !_isPasswordVisible;
+                                        _isPasswordVisible =
+                                            !_isPasswordVisible;
                                       });
                                     },
                                   ),
                                 ),
                                 const SizedBox(height: 16),
                               ],
-                              
+
                               // Show country dropdown only for signup
                               if (!isLogin) ...[
                                 _buildCountryDropdown(),
                                 const SizedBox(height: 16),
                               ],
-                              
+
                               if (isLogin) ...[
                                 Row(
                                   children: [
@@ -296,14 +295,17 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                           _rememberMe = value!;
                                         });
                                       },
-                                      fillColor: MaterialStateProperty.resolveWith<Color>(
-                                        (Set<MaterialState> states) {
-                                          if (states.contains(MaterialState.selected)) {
-                                            return Colors.blueAccent;
-                                          }
-                                          return Colors.grey.shade600;
-                                        },
-                                      ),
+                                      fillColor:
+                                          MaterialStateProperty.resolveWith<
+                                            Color
+                                          >((Set<MaterialState> states) {
+                                            if (states.contains(
+                                              MaterialState.selected,
+                                            )) {
+                                              return Colors.blueAccent;
+                                            }
+                                            return Colors.grey.shade600;
+                                          }),
                                     ),
                                     const Text(
                                       "Remember me",
@@ -319,7 +321,8 @@ class _LoginSignupViewState extends State<LoginSignupView>
                               ElevatedButton(
                                 onPressed: () async {
                                   final email = _emailController.text.trim();
-                                  final password = _passwordController.text.trim();
+                                  final password =
+                                      _passwordController.text.trim();
 
                                   if (isLogin) {
                                     if (email.isEmpty || password.isEmpty) {
@@ -353,31 +356,41 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                         Navigator.pushReplacement(
                                           context,
                                           MaterialPageRoute(
-                                            builder: (context) => const LandingPageView(),
+                                            builder:
+                                                (context) =>
+                                                    const LandingPageView(),
                                           ),
                                         );
                                       }
                                     } catch (e) {
-                                      String errorMessage = "An unknown error occurred.";
+                                      String errorMessage =
+                                          "An unknown error occurred.";
                                       try {
                                         final errorBody = jsonDecode(
-                                          e.toString().replaceFirst("Exception: ", ""),
+                                          e.toString().replaceFirst(
+                                            "Exception: ",
+                                            "",
+                                          ),
                                         );
                                         if (errorBody['error'] != null &&
                                             errorBody['error']['msg'] != null) {
-                                          errorMessage = errorBody['error']['msg'];
-                                        } else if (errorBody['message'] != null) {
+                                          errorMessage =
+                                              errorBody['error']['msg'];
+                                        } else if (errorBody['message'] !=
+                                            null) {
                                           errorMessage = errorBody['message'];
                                         }
                                       } catch (_) {
-                                        errorMessage =
-                                            e.toString().replaceFirst("Exception: ", "");
+                                        errorMessage = e
+                                            .toString()
+                                            .replaceFirst("Exception: ", "");
                                       }
                                       _showErrorSnackbar(context, errorMessage);
                                     }
                                   } else {
                                     // Signup with email and country
-                                    if (email.isEmpty || _selectedCountry == null) {
+                                    if (email.isEmpty ||
+                                        _selectedCountry == null) {
                                       _showErrorSnackbar(
                                         context,
                                         "Please fill all fields",
@@ -386,7 +399,10 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                     }
 
                                     // Store email and country in Supabase first
-                                    await _storeSignupInSupabase(email, _selectedCountry!);
+                                    await _storeSignupInSupabase(
+                                      email,
+                                      _selectedCountry!,
+                                    );
 
                                     if (_signupWithoutOtp) {
                                       try {
@@ -394,7 +410,8 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                           email: email,
                                           password: '12345', // Default password
                                           dialCode: '+91', // Default value
-                                          phone: '+910000000000', // Default value
+                                          phone:
+                                              '+910000000000', // Default value
                                           userType: 'STUDENT', // Default value
                                         );
                                         // Update profile with email only
@@ -409,30 +426,45 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                           context,
                                           "Account created! Logging you in.",
                                         );
-                                        await Future.delayed(const Duration(seconds: 1));
+                                        await Future.delayed(
+                                          const Duration(seconds: 1),
+                                        );
                                         Navigator.pushReplacement(
                                           context,
                                           MaterialPageRoute(
-                                            builder: (context) => const LandingPageView(),
+                                            builder:
+                                                (context) =>
+                                                    const LandingPageView(),
                                           ),
                                         );
                                       } catch (e) {
-                                        String errorMessage = "An unknown error occurred.";
+                                        String errorMessage =
+                                            "An unknown error occurred.";
                                         try {
                                           final errorBody = jsonDecode(
-                                            e.toString().replaceFirst("Exception: ", ""),
+                                            e.toString().replaceFirst(
+                                              "Exception: ",
+                                              "",
+                                            ),
                                           );
                                           if (errorBody['error'] != null &&
-                                              errorBody['error']['msg'] != null) {
-                                            errorMessage = errorBody['error']['msg'];
-                                          } else if (errorBody['message'] != null) {
+                                              errorBody['error']['msg'] !=
+                                                  null) {
+                                            errorMessage =
+                                                errorBody['error']['msg'];
+                                          } else if (errorBody['message'] !=
+                                              null) {
                                             errorMessage = errorBody['message'];
                                           }
                                         } catch (_) {
-                                          errorMessage =
-                                              e.toString().replaceFirst("Exception: ", "");
+                                          errorMessage = e
+                                              .toString()
+                                              .replaceFirst("Exception: ", "");
                                         }
-                                        _showErrorSnackbar(context, errorMessage);
+                                        _showErrorSnackbar(
+                                          context,
+                                          errorMessage,
+                                        );
                                       }
                                     } else {
                                       try {
@@ -440,7 +472,8 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                           email: email,
                                           password: '12345', // Default password
                                           dialCode: '+91', // Default value
-                                          phone: '+910000000000', // Default value
+                                          phone:
+                                              '+910000000000', // Default value
                                           userType: 'STUDENT', // Default value
                                         );
                                         // Update profile with email only
@@ -454,40 +487,57 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                         Navigator.push(
                                           context,
                                           MaterialPageRoute(
-                                            builder: (context) => OtpVerificationView(
-                                              email: email,
-                                            ),
+                                            builder:
+                                                (context) =>
+                                                    OtpVerificationView(
+                                                      email: email,
+                                                    ),
                                           ),
                                         );
                                       } catch (e) {
-                                        String errorMessage = "An unknown error occurred.";
+                                        String errorMessage =
+                                            "An unknown error occurred.";
                                         try {
                                           final errorBody = jsonDecode(
-                                            e.toString().replaceFirst("Exception: ", ""),
+                                            e.toString().replaceFirst(
+                                              "Exception: ",
+                                              "",
+                                            ),
                                           );
                                           if (errorBody['error'] != null &&
-                                              errorBody['error']['msg'] != null) {
-                                            errorMessage = errorBody['error']['msg'];
-                                          } else if (errorBody['message'] != null) {
+                                              errorBody['error']['msg'] !=
+                                                  null) {
+                                            errorMessage =
+                                                errorBody['error']['msg'];
+                                          } else if (errorBody['message'] !=
+                                              null) {
                                             errorMessage = errorBody['message'];
                                           }
                                         } catch (_) {
-                                          errorMessage =
-                                              e.toString().replaceFirst("Exception: ", "");
+                                          errorMessage = e
+                                              .toString()
+                                              .replaceFirst("Exception: ", "");
                                         }
-                                        _showErrorSnackbar(context, errorMessage);
+                                        _showErrorSnackbar(
+                                          context,
+                                          errorMessage,
+                                        );
                                       }
                                     }
                                   }
                                 },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.blueAccent,
-                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   elevation: 5,
-                                  shadowColor: Colors.blueAccent.withOpacity(0.4),
+                                  shadowColor: Colors.blueAccent.withOpacity(
+                                    0.4,
+                                  ),
                                 ),
                                 child: Text(
                                   isLogin ? "Login" : "Sign Up",
@@ -505,7 +555,10 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                   children: [
                                     OutlinedButton.icon(
                                       onPressed: () {
-                                        _showSuccessSnackbar(context, "Google Sign-In not implemented yet");
+                                        _showSuccessSnackbar(
+                                          context,
+                                          "Google Sign-In not implemented yet",
+                                        );
                                       },
                                       icon: Image.network(
                                         'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/768px-Google_%22G%22_logo.svg.png',
@@ -521,18 +574,31 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                         ),
                                       ),
                                       style: OutlinedButton.styleFrom(
-                                        side: BorderSide(color: Colors.grey.shade300),
-                                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(12),
+                                        side: BorderSide(
+                                          color: Colors.grey.shade300,
                                         ),
-                                        minimumSize: const Size(double.infinity, 0),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 14,
+                                          horizontal: 16,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        minimumSize: const Size(
+                                          double.infinity,
+                                          0,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(height: 12),
                                     OutlinedButton.icon(
                                       onPressed: () {
-                                        _showSuccessSnackbar(context, "Phone Sign-In not implemented yet");
+                                        _showSuccessSnackbar(
+                                          context,
+                                          "Phone Sign-In not implemented yet",
+                                        );
                                       },
                                       icon: const Icon(
                                         Icons.phone,
@@ -548,12 +614,22 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                         ),
                                       ),
                                       style: OutlinedButton.styleFrom(
-                                        side: BorderSide(color: Colors.grey.shade300),
-                                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(12),
+                                        side: BorderSide(
+                                          color: Colors.grey.shade300,
                                         ),
-                                        minimumSize: const Size(double.infinity, 0),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 14,
+                                          horizontal: 16,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        minimumSize: const Size(
+                                          double.infinity,
+                                          0,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -568,7 +644,9 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                       Navigator.push(
                                         context,
                                         MaterialPageRoute(
-                                          builder: (context) => const ForgotPasswordView(),
+                                          builder:
+                                              (context) =>
+                                                  const ForgotPasswordView(),
                                         ),
                                       );
                                     },
@@ -597,9 +675,10 @@ class _LoginSignupViewState extends State<LoginSignupView>
                                 ),
                                 child: RichText(
                                   text: TextSpan(
-                                    text: isLogin
-                                        ? "Don't have an account? "
-                                        : "Already have an account? ",
+                                    text:
+                                        isLogin
+                                            ? "Don't have an account? "
+                                            : "Already have an account? ",
                                     style: TextStyle(
                                       color: Colors.grey.shade300,
                                       fontSize: 16,
@@ -654,46 +733,52 @@ class _LoginSignupViewState extends State<LoginSignupView>
             ),
           ],
         ),
-        items: _isLoadingCountries
-            ? [
-                DropdownMenuItem<String>(
-                  value: null,
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.grey.shade400),
+        items:
+            _isLoadingCountries
+                ? [
+                  DropdownMenuItem<String>(
+                    value: null,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              Colors.grey.shade400,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Loading countries...',
-                        style: TextStyle(color: Colors.grey.shade400),
-                      ),
-                    ],
-                  ),
-                ),
-              ]
-            : _countries.map((country) {
-                return DropdownMenuItem<String>(
-                  value: country['name'],
-                  child: Text(
-                    country['name'],
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w500,
+                        const SizedBox(width: 12),
+                        Text(
+                          'Loading countries...',
+                          style: TextStyle(color: Colors.grey.shade400),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              }).toList(),
-        onChanged: _isLoadingCountries ? null : (String? value) {
-          setState(() {
-            _selectedCountry = value;
-          });
-        },
+                ]
+                : _countries.map((country) {
+                  return DropdownMenuItem<String>(
+                    value: country['name'],
+                    child: Text(
+                      country['name'],
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  );
+                }).toList(),
+        onChanged:
+            _isLoadingCountries
+                ? null
+                : (String? value) {
+                  setState(() {
+                    _selectedCountry = value;
+                  });
+                },
         decoration: const InputDecoration(
           border: InputBorder.none,
           contentPadding: EdgeInsets.symmetric(vertical: 16, horizontal: 16),
@@ -703,10 +788,7 @@ class _LoginSignupViewState extends State<LoginSignupView>
           color: Colors.white,
           fontWeight: FontWeight.w500,
         ),
-        icon: Icon(
-          Icons.keyboard_arrow_down,
-          color: Colors.grey.shade400,
-        ),
+        icon: Icon(Icons.keyboard_arrow_down, color: Colors.grey.shade400),
       ),
     );
   }
@@ -724,10 +806,7 @@ class _LoginSignupViewState extends State<LoginSignupView>
       controller: controller,
       obscureText: obscureText,
       keyboardType: keyboardType,
-      style: const TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.w500,
-      ),
+      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
       decoration: InputDecoration(
         hintText: hintText,
         hintStyle: TextStyle(

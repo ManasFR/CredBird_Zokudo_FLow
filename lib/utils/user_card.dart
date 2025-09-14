@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:credbird/viewmodel/authentication_provider.dart';
 import 'physical_card.dart'; // Import PhysicalCardRequest
+import 'card_load.dart'; // Import PhysicalCardRequest
 
 class UserCard extends StatefulWidget {
   final String userHashId;
@@ -87,7 +88,6 @@ class _UserCardState extends State<UserCard> with TickerProviderStateMixin {
             final proxyCardNumber = card['proxy_card_number'] ?? '';
             String amount = card['balance']?.toString() ?? '50.0';
 
-            // Check card_load_zokudo for matching proxy_number
             try {
               final loadResponse =
                   await Supabase.instance.client
@@ -263,379 +263,479 @@ class _UserCardState extends State<UserCard> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF1E3A8A),
       appBar: AppBar(
-        title: const Text('My Cards'),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor:
-              theme["button_highlight"] as Color? ?? const Color(0xFF6200EE),
-          labelColor: theme["text_color"] as Color? ?? Colors.black,
-          unselectedLabelColor: (theme["text_color"] as Color? ?? Colors.black)
-              .withOpacity(0.6),
-          tabs: const [Tab(text: 'Virtual Card'), Tab(text: 'Physical Card')],
+        backgroundColor: const Color(0xFF1E3A8A),
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
         ),
+        title: const Text(
+          'My card',
+          style: TextStyle(color: Colors.white, fontSize: 18),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.search, color: Colors.white),
+            onPressed: () {},
+          ),
+          IconButton(
+            icon: const Icon(Icons.more_vert, color: Colors.white),
+            onPressed: () {},
+          ),
+        ],
       ),
-      body:
-          isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : errorMessage.isNotEmpty
-              ? Center(
-                child: Text(
-                  errorMessage,
-                  style: const TextStyle(color: Colors.red),
+      body: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                const Text(
+                  'Total Balance',
+                  style: TextStyle(color: Colors.white70, fontSize: 16),
                 ),
-              )
-              : TabBarView(
-                controller: _tabController,
+                const SizedBox(height: 8),
+                Text(
+                  cards.isNotEmpty
+                      ? '\$${cards.first['amount'] ?? '123,000'}'
+                      : '\$123,000',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 36,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.green,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'KYC verified now you can use card',
+                    style: TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(24),
+                  topRight: Radius.circular(24),
+                ),
+              ),
+              child: Column(
                 children: [
-                  // Virtual Card Tab
-                  cards.isEmpty
-                      ? const Center(child: Text('No virtual cards found'))
-                      : ListView.builder(
-                        itemCount: cards.length,
-                        itemBuilder: (context, index) {
-                          final card = cards[index];
-                          final maskCardNumber =
-                              card['mask_card_number'] ?? 'N/A';
-                          final kitNumber = card['proxy_card_number'] ?? 'N/A';
-                          final expiryDate = card['expiry_date'] ?? 'N/A';
-                          final amount = card['amount'] ?? '50.0';
-
-                          return GestureDetector(
-                            onHorizontalDragEnd: (details) => _flipCard(),
-                            child: Card(
-                              margin: const EdgeInsets.all(8),
-                              child: AnimatedBuilder(
-                                animation: _animation,
-                                builder: (context, child) {
-                                  return Transform(
-                                    transform: Matrix4.rotationY(
-                                      _animation.value * 3.14159,
-                                    ),
-                                    alignment: Alignment.center,
-                                    child:
-                                        isFrontSide
-                                            ? buildCardFront(
-                                              CardViewModel2(
-                                                cardNumber:
-                                                    'XXXX XXXX XXXX $maskCardNumber',
-                                                cardHolder: 'John Doe',
-                                                expiryDate:
-                                                    expiryDate.length == 4
-                                                        ? '${expiryDate.substring(0, 2)}/${expiryDate.substring(2)}'
-                                                        : expiryDate,
-                                                cvv: amount,
-                                              ),
-                                              theme,
-                                            )
-                                            : buildCardBack(
-                                              CardViewModel2(
-                                                cardNumber:
-                                                    'XXXX XXXX XXXX $maskCardNumber',
-                                                cardHolder: kitNumber,
-                                                expiryDate:
-                                                    expiryDate.length == 4
-                                                        ? '${expiryDate.substring(0, 2)}/${expiryDate.substring(2)}'
-                                                        : expiryDate,
-                                                cvv: amount,
-                                              ),
-                                              theme,
-                                            ),
-                                  );
-                                },
-                              ),
-                            ),
-                          );
-                        },
+                  Container(
+                    margin: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: TabBar(
+                      controller: _tabController,
+                      indicator: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                  // Physical Card Tab
-                  Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text(
-                          'No Physical Card Available',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      labelColor: Colors.black,
+                      unselectedLabelColor: Colors.grey,
+                      dividerColor: Colors.transparent,
+                      tabs: [
+                        Tab(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text('Virtual cards'),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1E3A8A),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  cards.length.toString(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder:
-                                    (context) => PhysicalCardRequest(
-                                      userHashId: widget.userHashId,
-                                      proxyCardNumber: widget.proxyCardNumber,
-                                      pocketName:
-                                          'Default Pocket', // Update later if needed
-                                    ),
+                        const Tab(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text('Physical card'),
+                              SizedBox(width: 8),
+                              CircleAvatar(
+                                radius: 10,
+                                backgroundColor: Colors.grey,
+                                child: Text(
+                                  '0',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               ),
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                theme["button_highlight"] as Color? ??
-                                const Color(0xFF6200EE),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 12,
-                              horizontal: 20,
-                            ),
-                          ),
-                          child: const Text(
-                            'Apply for Physical Card',
-                            style: TextStyle(color: Colors.white, fontSize: 16),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-    );
-  }
-
-  Widget buildCardFront(CardViewModel2 viewModel, Map<String, dynamic> theme) {
-    return Container(
-      height: 250,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            (theme["button_highlight"] as Color? ?? const Color(0xFF6200EE))
-                .withOpacity(0.8),
-            const Color(0xFF03DAC6),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "CredBird",
-                style: TextStyle(
-                  color: theme["scaffold_background"] as Color? ?? Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Text(
-                "RuPay",
-                style: TextStyle(
-                  color: theme["scaffold_background"] as Color? ?? Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                viewModel.cardNumber,
-                style: TextStyle(
-                  color: theme["scaffold_background"] as Color? ?? Colors.white,
-                  fontSize: 24,
-                  letterSpacing: 2,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "CARD HOLDER",
-                        style: TextStyle(
-                          color: (theme["scaffold_background"] as Color? ??
-                                  Colors.white)
-                              .withOpacity(0.7),
-                          fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        viewModel.cardHolder,
-                        style: TextStyle(
-                          color:
-                              theme["scaffold_background"] as Color? ??
-                              Colors.white,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "EXPIRES",
-                        style: TextStyle(
-                          color: (theme["scaffold_background"] as Color? ??
-                                  Colors.white)
-                              .withOpacity(0.7),
-                          fontSize: 12,
-                        ),
-                      ),
-                      Text(
-                        viewModel.expiryDate,
-                        style: TextStyle(
-                          color:
-                              theme["scaffold_background"] as Color? ??
-                              Colors.white,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
+                  Expanded(
+                    child:
+                        isLoading
+                            ? const Center(child: CircularProgressIndicator())
+                            : errorMessage.isNotEmpty
+                            ? Center(
+                              child: Text(
+                                errorMessage,
+                                style: const TextStyle(color: Colors.red),
+                              ),
+                            )
+                            : TabBarView(
+                              controller: _tabController,
+                              children: [
+                                buildVirtualCardTab(),
+                                buildPhysicalCardTab(),
+                              ],
+                            ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Text(
-                "Amount: ₹${viewModel.cvv}",
-                style: TextStyle(
-                  color: theme["scaffold_background"] as Color? ?? Colors.white,
-                  fontSize: 16,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget buildCardBack(CardViewModel2 viewModel, Map<String, dynamic> theme) {
-    return Transform(
-      alignment: Alignment.center,
-      transform: Matrix4.rotationY(3.14159),
-      child: Container(
-        height: 250,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              (theme["button_highlight"] as Color? ?? const Color(0xFF6200EE))
-                  .withOpacity(0.8),
-              const Color(0xFF03DAC6),
+  Widget buildVirtualCardTab() {
+    if (cards.isEmpty) {
+      return const Center(child: Text('No virtual cards found'));
+    }
+
+    final card = cards.first;
+    final maskCardNumber = card['mask_card_number'] ?? 'N/A';
+    final kitNumber = card['proxy_card_number'] ?? 'N/A';
+    final expiryDate = card['expiry_date'] ?? 'N/A';
+    final amount = card['amount'] ?? '50.0';
+
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Total Balance:',
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+              Text(
+                '\$${amount}',
+                style: const TextStyle(
+                  fontSize: 16,
+                  color: Color(0xFF1E3A8A),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              height: 40,
-              color: Colors.black,
-              margin: const EdgeInsets.only(bottom: 20),
+          const SizedBox(height: 20),
+          GestureDetector(
+            onHorizontalDragEnd: (details) => _flipCard(),
+            child: AnimatedBuilder(
+              animation: _animation,
+              builder: (context, child) {
+                return Transform(
+                  transform: Matrix4.rotationY(_animation.value * 3.14159),
+                  alignment: Alignment.center,
+                  child:
+                      isFrontSide
+                          ? Image.asset(
+                            'assets/card.png', // Replace with your front image
+                            height: 250,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                          )
+                          : Image.asset(
+                            'assets/card_b.png', // Replace with your back image
+                            height: 250,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                          ),
+                );
+              },
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Kit Number",
-                  style: TextStyle(
-                    color: (theme["scaffold_background"] as Color? ??
-                            Colors.white)
-                        .withOpacity(0.7),
-                    fontSize: 12,
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: _flipCard,
+              icon: const Icon(Icons.flip),
+              label: const Text('Flip it'),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Colors.grey),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 30),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _buildActionButton('assets/Lock.png', 'Lock card'),
+              _buildActionButton('assets/Manage.png', 'Manage card'),
+              _buildActionButton('assets/Add_fund.png', 'Add funds'),
+            ],
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            '',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: ListView.builder(
+              itemCount: 5, // Adjust based on your data
+              itemBuilder: (context, index) {
+                return ListTile(
+                  leading: const Icon(Icons.payment),
+                  title: Text('Payment ${index + 1}'),
+                  subtitle: Text(
+                    'Date: ${DateTime.now().toString().substring(0, 10)}',
+                  ),
+                  trailing: Text('\$${(index + 1) * 10}.00'),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget buildPhysicalCardTab() {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Total Balance:',
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+              Text(
+                '\$0.00',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: Color(0xFF1E3A8A),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Stack(
+            children: [
+              Container(
+                height: 200,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  image: const DecorationImage(
+                    image: AssetImage('assets/card.png'),
+                    fit: BoxFit.cover,
                   ),
                 ),
-                Text(
-                  viewModel.cardHolder,
-                  style: TextStyle(
-                    color:
-                        theme["scaffold_background"] as Color? ?? Colors.white,
-                    fontSize: 16,
-                    letterSpacing: 1,
+              ),
+              Container(
+                height: 200,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.black.withOpacity(0.1),
+                      Colors.black.withOpacity(0.3),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                Row(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          "EXPIRY DATE",
+                        const Text(
+                          "ZOKUDO",
                           style: TextStyle(
-                            color: (theme["scaffold_background"] as Color? ??
-                                    Colors.white)
-                                .withOpacity(0.7),
-                            fontSize: 12,
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        Text(
-                          viewModel.expiryDate,
-                          style: TextStyle(
-                            color:
-                                theme["scaffold_background"] as Color? ??
-                                Colors.white,
-                            fontSize: 16,
-                          ),
+                        Image.asset(
+                          'assets/card.png',
+                          height: 20,
+                          color: Colors.white,
                         ),
                       ],
                     ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          "AMOUNT",
-                          style: TextStyle(
-                            color: (theme["scaffold_background"] as Color? ??
-                                    Colors.white)
-                                .withOpacity(0.7),
-                            fontSize: 12,
+                        Container(
+                          height: 30,
+                          width: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.amber,
+                            borderRadius: BorderRadius.circular(4),
                           ),
                         ),
-                        Text(
-                          "₹${viewModel.cvv}",
-                          style: TextStyle(
-                            color:
-                                theme["scaffold_background"] as Color? ??
-                                Colors.white,
-                            fontSize: 16,
-                          ),
+                        const SizedBox(height: 16),
+                        const Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              "•••• •••• •••• ••••",
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                letterSpacing: 2,
+                              ),
+                            ),
+                            Text(
+                              "RuPay",
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ],
                 ),
-              ],
-            ),
-            const Spacer(),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                "RuPay",
+              ),
+            ],
+          ),
+          const SizedBox(height: 30),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder:
+                        (context) => PhysicalCardRequest(
+                          userHashId: widget.userHashId,
+                          proxyCardNumber: widget.proxyCardNumber,
+                          pocketName: 'Default Pocket',
+                        ),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1E3A8A),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+              child: const Text(
+                'Apply for physical card',
                 style: TextStyle(
-                  color: theme["scaffold_background"] as Color? ?? Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButton(
+    String imagePath,
+    String label, {
+    bool isNetwork = false,
+  }) {
+    return GestureDetector(
+      onTap: () {
+        if (label == 'Add funds') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder:
+                  (context) =>
+                      const CardLoadForm(userHashId: '', proxyCardNumber: ''),
+            ),
+          );
+        }
+      },
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.shade300),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child:
+                isNetwork
+                    ? Image.network(imagePath, width: 36, height: 36)
+                    : Image.asset(imagePath, width: 36, height: 36),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            label,
+            style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+          ),
+        ],
       ),
     );
   }

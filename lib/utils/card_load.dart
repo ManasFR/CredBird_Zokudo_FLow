@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'physical_card.dart';
 import 'user_card.dart';
-import 'package:credbird/viewmodel/authentication_provider.dart'; // Import AuthViewModel
+import 'package:credbird/viewmodel/authentication_provider.dart';
+import 'package:credbird/view/home_page_views/home_page_view.dart';
+
+// import 'home_page_view.dart'; // Add this import for HomePageView
 
 class CardLoadForm extends StatefulWidget {
   final String userHashId;
@@ -25,59 +28,143 @@ class CardLoadForm extends StatefulWidget {
 class _CardLoadFormState extends State<CardLoadForm> {
   final TextEditingController amountController = TextEditingController();
   final TextEditingController pocketNameController = TextEditingController();
-  final TextEditingController clientHashIdController = TextEditingController();
+  bool _isLoading = false;
+  late Razorpay _razorpay;
+  String? _currentOrderId;
 
   @override
   void initState() {
     super.initState();
     pocketNameController.text = "DEFAULT";
-    clientHashIdController.text = "test_client_hash";
+    _razorpay = Razorpay();
+    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
+    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
+    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
   }
 
-  Future<String?> _fetchAuthToken() async {
-    final baseUrl = dotenv.env['BASE_URL'];
-    final programUrl = dotenv.env['PROGRAM_URL'];
-    final username = dotenv.env['ZOKUDO_USER'];
-    final password = dotenv.env['ZOKUDO_PASS'];
+  @override
+  void dispose() {
+    super.dispose();
+    _razorpay.clear();
+  }
 
-    if (baseUrl == null ||
-        programUrl == null ||
-        username == null ||
-        password == null) {
-      debugPrint('Error: API configuration missing in .env file');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Error: API configuration missing in .env file'),
-        ),
-      );
-      return null;
-    }
-
-    final tokenUrl = '$baseUrl/product-service/token/createToken';
-    final headers = {
-      'ProgramUrl': programUrl,
-      'Authorization':
-          'Basic ${base64Encode(utf8.encode('$username:$password'))}',
-    };
+  void _handlePaymentSuccess(PaymentSuccessResponse response) async {
+    final authViewModel = Provider.of<AuthViewModel>(context, listen: false);
+    final userEmail = authViewModel.userEmail;
+    final amount = double.tryParse(amountController.text) ?? 0.0;
 
     try {
-      final response = await http.get(Uri.parse(tokenUrl), headers: headers);
-      debugPrint('Token Response - Status: ${response.statusCode}');
-      if (response.statusCode == 200) {
-        final responseBody = jsonDecode(response.body);
-        final token = responseBody['authorizationToken']?.toString();
-        if (token != null && token.startsWith('Bearer ')) {
-          return token.replaceFirst('Bearer ', '');
+      if (userEmail != null && userEmail.isNotEmpty) {
+        await Supabase.instance.client.from('card_load_zokudo').insert({
+          'user_email': userEmail.trim().toLowerCase(),
+          'user_hash_id': widget.userHashId,
+          'proxy_card_number': widget.proxyCardNumber,
+          'system_reference_number': response.paymentId,
+          'source_amount': amount,
+          'currency_code': 'INR',
+          'destination_amount': amount,
+          'status': 'SUCCESS',
+          'total_execution_time': null,
+          'name': null,
+          'mobile': null,
+          'email': userEmail,
+          'wallet_name': pocketNameController.text,
+          'amount_loaded': amount,
+          'loading_status': 'SUCCESS',
+        });
+
+        debugPrint('Data stored successfully for $userEmail');
+
+        // Show success dialog only after successful database insertion
+        if (mounted) {
+          _showSuccessDialog();
         }
-        return null;
       } else {
-        debugPrint('Error fetching token: ${response.statusCode}');
-        return null;
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('No email found')));
+        }
       }
     } catch (e) {
-      debugPrint('Error fetching token: $e');
-      return null;
+      debugPrint('Supabase error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error storing data: $e')));
+        // Even if database error, still show success since payment was successful
+        _showSuccessDialog();
+      }
     }
+  }
+
+  void _handlePaymentError(PaymentFailureResponse response) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Payment failed: ${response.message}')),
+      );
+    }
+  }
+
+  void _handleExternalWallet(ExternalWalletResponse response) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('External Wallet: ${response.walletName}')),
+      );
+    }
+  }
+
+  void _showSuccessDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false, // Prevent dialog dismissal by tapping outside
+      builder: (BuildContext context) {
+        return AlertDialog(
+          backgroundColor: Colors.green[50],
+          title: const Text(
+            'Card Loaded Successfully!',
+            style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
+          ),
+          content: const Text('Do you want to apply for a physical card?'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context); // Close dialog first
+                // Navigate to HomePageView instead of UserCard
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(
+                    builder:
+                        (context) =>
+                            const HomePageView(), // Change this to your HomePageView
+                  ),
+                  (route) => false,
+                );
+              },
+              child: const Text('No', style: TextStyle(color: Colors.red)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+              onPressed: () {
+                Navigator.pop(context); // Close dialog first
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder:
+                        (context) => PhysicalCardRequest(
+                          userHashId: widget.userHashId,
+                          proxyCardNumber: widget.proxyCardNumber,
+                          pocketName: pocketNameController.text,
+                        ),
+                  ),
+                );
+              },
+              child: const Text('Yes', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _loadCard() async {
@@ -88,222 +175,334 @@ class _CardLoadFormState extends State<CardLoadForm> {
       return;
     }
 
-    final token = await _fetchAuthToken();
-    if (token == null) {
+    final amount = double.tryParse(amountController.text);
+    if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to get authorization token')),
+        const SnackBar(content: Text('Please enter a valid amount')),
       );
       return;
     }
 
-    final baseUrl = dotenv.env['BASE_URL'];
-    final programUrl = dotenv.env['PROGRAM_URL'];
-
-    if (baseUrl == null || programUrl == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Error: API configuration missing')),
-      );
-      return;
-    }
-
-    final Map<String, dynamic> requestBody = {
-      'amount': double.parse(amountController.text),
-      'fundingChannel': 'prefund',
-      'currencyCode': 'INR',
-      'bulkTransactionType': 'SINGLE_LOAD',
-      'pocketName': pocketNameController.text,
-      'clientHashId': 'c9e38d0f-48c5-4544-9a0d-cbc1b93fc359',
-      'proxyCardNumber': widget.proxyCardNumber,
-      'customerHashId': widget.userHashId,
-      'accountType': 'CARD',
-    };
-
-    final loadCardUrl = '$baseUrl/wallet-service/$programUrl/api/v1/loadWallet';
-    final headers = {
-      'Authorization': 'Bearer $token',
-      'Content-Type': 'application/json',
-    };
-
-    debugPrint('Card Load POST Request -');
-    debugPrint('URL: $loadCardUrl');
-    debugPrint('Headers: ${JsonEncoder.withIndent('  ').convert(headers)}');
-    debugPrint(
-      'Request body: ${JsonEncoder.withIndent('  ').convert(requestBody)}',
-    );
+    setState(() => _isLoading = true);
 
     try {
-      final response = await http.post(
-        Uri.parse(loadCardUrl),
-        headers: headers,
-        body: jsonEncode(requestBody),
-      );
-      debugPrint('Card Load Response -');
-      debugPrint('Status: ${response.statusCode}');
-      debugPrint('Body: ${response.body}');
+      // Fetch both key_id and key_secret from Supabase
+      final response = await Supabase.instance.client
+          .from('razorpay_keys')
+          .select('razorpay_key_id, razorpay_key_secret')
+          .limit(1);
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final responseBody = jsonDecode(response.body);
-        final loadData =
-            responseBody[0]; // Response is an array, take first item
-
-        // Store response in Supabase
-        try {
-          final authViewModel = Provider.of<AuthViewModel>(
-            context,
-            listen: false,
+      if (response.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('No keys found in Supabase')),
           );
-          final userEmail = authViewModel.userEmail;
-
-          if (userEmail != null && userEmail.isNotEmpty) {
-            await Supabase.instance.client.from('card_load_zokudo').insert({
-              'user_email': userEmail.trim().toLowerCase(),
-              'user_hash_id': widget.userHashId,
-              'proxy_card_number': widget.proxyCardNumber,
-              'system_reference_number':
-                  loadData['systemReferenceNumber']?.toString(),
-              'source_amount': loadData['sourceAmount']?.toDouble(),
-              'currency_code': loadData['currencyCode']?.toString(),
-              'destination_amount': loadData['destinationAmount']?.toDouble(),
-              'status': loadData['status']?.toString(),
-              'total_execution_time':
-                  loadData['totalExecutionTime']?.toString(),
-              'name': loadData['name']?.toString(),
-              'mobile': loadData['mobile']?.toString(),
-              'email': loadData['email']?.toString(),
-              'wallet_name': loadData['walletName']?.toString(),
-              'amount_loaded': loadData['amountLoaded']?.toDouble(),
-              'loading_status': loadData['loadingStatus']?.toString(),
-            });
-            debugPrint('Data stored in card_load_zokudo table for $userEmail');
-          } else {
-            debugPrint('Error: No user email found for storing in Supabase');
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Error: No user email found')),
-            );
-          }
-        } catch (e) {
-          debugPrint('Error storing data in Supabase: $e');
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Error storing data: $e')));
         }
+        return;
+      }
 
-        showDialog(
-          context: context,
-          builder: (BuildContext context) {
-            return AlertDialog(
-              backgroundColor: Colors.green[50],
-              title: const Text(
-                'Card Loaded Successfully!',
-                style: TextStyle(
-                  color: Colors.green,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              content: const Text('Do you want to apply for a physical card?'),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    Navigator.pushAndRemoveUntil(
-                      context,
-                      MaterialPageRoute(
-                        builder:
-                            (context) => UserCard(
-                              userHashId: widget.userHashId,
-                              proxyCardNumber: widget.proxyCardNumber,
-                            ),
-                      ),
-                      (route) => false,
-                    );
-                  },
-                  child: const Text('No', style: TextStyle(color: Colors.red)),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                  ),
-                  onPressed: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder:
-                            (context) => PhysicalCardRequest(
-                              userHashId: widget.userHashId,
-                              proxyCardNumber: widget.proxyCardNumber,
-                              pocketName: pocketNameController.text,
-                            ),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    'Yes',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      } else {
+      final keyId = response[0]['razorpay_key_id'] as String;
+      final keySecret = response[0]['razorpay_key_secret'] as String;
+
+      final authViewModel = Provider.of<AuthViewModel>(context, listen: false);
+      final userEmail = authViewModel.userEmail ?? '';
+
+      // Create order client-side
+      final orderResponse = await http.post(
+        Uri.parse('https://api.razorpay.com/v1/orders'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization':
+              'Basic ${base64Encode(utf8.encode('$keyId:$keySecret'))}',
+        },
+        body: jsonEncode({
+          'amount': (amount * 100).toInt(), // Razorpay expects amount in paise
+          'currency': 'INR',
+          'receipt': 'receipt_${DateTime.now().millisecondsSinceEpoch}',
+        }),
+      );
+
+      if (orderResponse.statusCode != 200 && orderResponse.statusCode != 201) {
+        throw Exception('Failed to create order: ${orderResponse.body}');
+      }
+
+      final orderData = jsonDecode(orderResponse.body);
+      _currentOrderId = orderData['id'];
+
+      // Open Razorpay payment
+      var options = {
+        'key': keyId,
+        'amount': (amount * 100).toInt(),
+        'name': 'Credbird',
+        'description': 'Load to card',
+        'order_id': _currentOrderId,
+        'prefill': {'contact': '', 'email': userEmail},
+        'retry': {'enabled': true, 'max_count': 1},
+        'send_sms_hash': true,
+        'remember_customer': false,
+        'timeout': 180,
+        'theme': {'hide_topbar': false},
+      };
+
+      _razorpay.open(options);
+    } catch (e) {
+      debugPrint('Payment init error: $e');
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Card load failed: ${response.statusCode}')),
+          SnackBar(content: Text('Error initializing payment: $e')),
         );
       }
-    } catch (e) {
-      debugPrint('Error loading card: $e');
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error loading card: $e')));
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Card Load")),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+      backgroundColor: const Color(0xFF1E88E5),
+      body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(height: 20),
-            Text(
-              "Load Card",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                  const Expanded(
+                    child: Text(
+                      'My card',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(
+                          Icons.search,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(
+                          Icons.credit_card,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(
+                          Icons.notifications_outlined,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            SizedBox(height: 16),
-            _textField("Amount", amountController, hint: "e.g. 1000"),
-            SizedBox(height: 16),
-            _textField("Pocket Name", pocketNameController),
-            SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadCard,
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
-              child: Text("Load Card", style: TextStyle(color: Colors.white)),
+            Expanded(
+              child: Container(
+                margin: const EdgeInsets.only(top: 20),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(20),
+                    topRight: Radius.circular(20),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(20.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Load Card',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Enter amount in INR',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey[600],
+                                ),
+                              ),
+                            ],
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(
+                              Icons.close,
+                              color: Colors.grey,
+                              size: 24,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Card details',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.grey[700],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            _buildTextField(
+                              controller: amountController,
+                              label: 'Amount (INR)',
+                              hintText: 'e.g. 50',
+                              isRequired: true,
+                              keyboardType: TextInputType.number,
+                            ),
+                            const SizedBox(height: 20),
+                            _buildTextField(
+                              controller: pocketNameController,
+                              label: 'Pocket Name',
+                              hintText: 'DEFAULT',
+                            ),
+                            const SizedBox(height: 40),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(20.0),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : _loadCard,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF1E88E5),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child:
+                              _isLoading
+                                  ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                  : const Text(
+                                    'Submit',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            SizedBox(height: 40),
           ],
         ),
       ),
     );
   }
 
-  Widget _textField(
-    String label,
-    TextEditingController controller, {
-    String? hint,
-    bool isPassword = false,
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    String? hintText,
+    bool isRequired = false,
+    TextInputType? keyboardType,
   }) {
-    return TextField(
-      controller: controller,
-      obscureText: isPassword,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: OutlineInputBorder(),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RichText(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(
+              fontSize: 16,
+              color: Colors.grey[700],
+              fontWeight: FontWeight.w400,
+            ),
+            children: [
+              if (isRequired)
+                const TextSpan(
+                  text: ' *',
+                  style: TextStyle(color: Colors.red, fontSize: 16),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          style: const TextStyle(fontSize: 16, color: Colors.black87),
+          decoration: InputDecoration(
+            hintText: hintText,
+            hintStyle: TextStyle(color: Colors.grey[400], fontSize: 16),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 16,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey[300]!, width: 1),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey[300]!, width: 1),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Color(0xFF1E88E5), width: 2),
+            ),
+            filled: true,
+            fillColor: Colors.white,
+          ),
+        ),
+      ],
     );
   }
 }

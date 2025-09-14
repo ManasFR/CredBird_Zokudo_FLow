@@ -192,115 +192,336 @@ class _PhysicalCardRequestState extends State<PhysicalCardRequest> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Request Physical Card")),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+      backgroundColor: const Color(
+        0xFF1E88E5,
+      ), // Blue background like reference
+      body: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Container(
-            //   padding: const EdgeInsets.all(12),
-            //   decoration: BoxDecoration(
-            //     color: Colors.blue.shade50,
-            //     border: Border.all(color: Colors.blue.shade200),
-            //     borderRadius: BorderRadius.circular(8),
-            //   ),
-            //   child: Column(
-            //     crossAxisAlignment: CrossAxisAlignment.start,
-            //     children: [
-            //       const Text(
-            //         "User Hash ID:",
-            //         style: TextStyle(fontWeight: FontWeight.bold),
-            //       ),
-            //       Text(widget.userHashId),
-            //       const SizedBox(height: 10),
-            //       const Text(
-            //         "Proxy Card Number:",
-            //         style: TextStyle(fontWeight: FontWeight.bold),
-            //       ),
-            //       Text(widget.proxyCardNumber),
-            //       const SizedBox(height: 10),
-            //       const Text(
-            //         "Pocket Name:",
-            //         style: TextStyle(fontWeight: FontWeight.bold),
-            //       ),
-            //       Text(widget.pocketName),
-            //     ],
-            //   ),
-            // ),
-            const SizedBox(height: 20),
-            const Text(
-              "Request Physical Card",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            _textField(
-              "Mobile Number",
-              mobileController,
-              hint: "e.g. 5211121254",
-            ),
-            const SizedBox(height: 16),
-            _textField(
-              "Order Number (Optional)",
-              orderNoController,
-              hint: "e.g. ORDER123",
-            ),
-            const SizedBox(height: 16),
-            _textField(
-              "Address Line 1 (Optional)",
-              address1Controller,
-              hint: "e.g. 123 Main St",
-            ),
-            const SizedBox(height: 16),
-            _textField("City (Optional)", cityController, hint: "e.g. Mumbai"),
-            const SizedBox(height: 16),
-            _textField(
-              "State (Optional)",
-              stateController,
-              hint: "e.g. Maharashtra",
-            ),
-            const SizedBox(height: 16),
-            _textField(
-              "Country (Optional)",
-              countryController,
-              hint: "e.g. India",
-            ),
-            const SizedBox(height: 16),
-            _textField(
-              "Pin Code (Optional)",
-              pinCodeController,
-              hint: "e.g. 400001",
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _requestPhysicalCard,
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
-              child: const Text(
-                "Request Physical Card",
-                style: TextStyle(color: Colors.white),
+            // Top App Bar
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                  const Expanded(
+                    child: Text(
+                      'My card',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(
+                          Icons.search,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(
+                          Icons.credit_card,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(
+                          Icons.notifications_outlined,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 40),
+
+            // White Card Container
+            Expanded(
+              child: Container(
+                margin: const EdgeInsets.only(top: 20),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(20),
+                    topRight: Radius.circular(20),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    // Header with close button
+                    Padding(
+                      padding: const EdgeInsets.all(20.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Apply for physical card',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Mandatory for all step',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey[600],
+                                ),
+                              ),
+                            ],
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(
+                              Icons.close,
+                              color: Colors.grey,
+                              size: 24,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Form Content
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Customer details',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.grey[700],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Mobile Number field with country code
+                            Row(
+                              children: [
+                                Container(
+                                  width: 80,
+                                  child: _buildTextField(
+                                    controller: TextEditingController(
+                                      text: '+91',
+                                    ),
+                                    label: '',
+                                    enabled: false,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _buildTextField(
+                                    controller: mobileController,
+                                    label: 'Mobile number',
+                                    hintText: '5211121254',
+                                    isRequired: true,
+                                    keyboardType: TextInputType.phone,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Order Number field
+                            _buildTextField(
+                              controller: orderNoController,
+                              label: 'Order number(optional)',
+                              hintText: 'ORDER123',
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Address field
+                            _buildTextField(
+                              controller: address1Controller,
+                              label: 'Address 1',
+                              hintText: '123 Main St',
+                              isRequired: true,
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Zip code and City in row
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildTextField(
+                                    controller: pinCodeController,
+                                    label: 'Zip code',
+                                    hintText: '400001',
+                                    isRequired: true,
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _buildTextField(
+                                    controller: cityController,
+                                    label: 'City',
+                                    hintText: 'Mumbai',
+                                    isRequired: true,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+
+                            // State and Country in row
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildTextField(
+                                    controller: stateController,
+                                    label: 'State',
+                                    hintText: 'Maharashtra',
+                                    isRequired: true,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: _buildTextField(
+                                    controller: countryController,
+                                    label: 'Country',
+                                    hintText: 'India',
+                                    isRequired: true,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 40),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Submit Button
+                    Padding(
+                      padding: const EdgeInsets.all(20.0),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: _requestPhysicalCard,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF1E88E5),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: const Text(
+                            'Submit',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _textField(
-    String label,
-    TextEditingController controller, {
-    String? hint,
-    bool isPassword = false,
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    String? hintText,
+    bool isRequired = false,
+    TextInputType? keyboardType,
+    bool enabled = true,
   }) {
-    return TextField(
-      controller: controller,
-      obscureText: isPassword,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: const OutlineInputBorder(),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (label.isNotEmpty)
+          RichText(
+            text: TextSpan(
+              text: label,
+              style: TextStyle(
+                fontSize: 16,
+                color: enabled ? Colors.grey[700] : Colors.grey[500],
+                fontWeight: FontWeight.w400,
+              ),
+              children: [
+                if (isRequired)
+                  const TextSpan(
+                    text: ' *',
+                    style: TextStyle(color: Colors.red, fontSize: 16),
+                  ),
+              ],
+            ),
+          ),
+        if (label.isNotEmpty) const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          enabled: enabled,
+          keyboardType: keyboardType,
+          style: TextStyle(
+            fontSize: 16,
+            color: enabled ? Colors.black87 : Colors.grey[500],
+          ),
+          decoration: InputDecoration(
+            hintText: hintText,
+            hintStyle: TextStyle(color: Colors.grey[400], fontSize: 16),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 16,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey[300]!, width: 1),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey[300]!, width: 1),
+            ),
+            disabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: Colors.grey[200]!, width: 1),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Color(0xFF1E88E5), width: 2),
+            ),
+            filled: true,
+            fillColor: enabled ? Colors.white : Colors.grey[50],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -48,7 +48,6 @@ class _HomePageViewState extends State<HomePageView>
   String? _selectedActionButton;
 
   @override
-  @override
   void initState() {
     super.initState();
     _appBarController = AnimationController(
@@ -66,7 +65,6 @@ class _HomePageViewState extends State<HomePageView>
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // fetchUserDetails will automatically call fetchPassportGivenNames
       context.read<AuthViewModel>().fetchUserDetails();
     });
 
@@ -82,7 +80,6 @@ class _HomePageViewState extends State<HomePageView>
     super.dispose();
   }
 
-  // ✅ Popup function
   void showKycPopup(BuildContext context) {
     showDialog(
       context: context,
@@ -97,7 +94,7 @@ class _HomePageViewState extends State<HomePageView>
               ),
               ElevatedButton(
                 onPressed: () {
-                  Navigator.pop(context); // Close the popup
+                  Navigator.pop(context);
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -112,7 +109,6 @@ class _HomePageViewState extends State<HomePageView>
     );
   }
 
-  // ✅ Common navigation handler
   Future<void> handleKycNavigation({
     required BuildContext context,
     required Widget nextPage,
@@ -120,11 +116,7 @@ class _HomePageViewState extends State<HomePageView>
     final authViewModel = Provider.of<AuthViewModel>(context, listen: false);
 
     debugPrint("[HANDLE KYC] Starting KYC check...");
-
-    // First, call the debug method to see what's in the database
     await authViewModel.debugKycVerifiedTable();
-
-    // Check if user is KYC verified
     bool isVerified = await authViewModel.isUserKycVerified();
 
     debugPrint("[HANDLE KYC] KYC verification result: $isVerified");
@@ -150,344 +142,409 @@ class _HomePageViewState extends State<HomePageView>
 
     return Scaffold(
       key: _scaffoldKey,
-      extendBody: true,
-      backgroundColor: theme["scaffoldBackground"],
-      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.white,
       drawer: _buildDrawer(context, theme, homeViewModel, authViewModel),
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(kToolbarHeight),
-        child: ValueListenableBuilder<double>(
-          valueListenable: _appBarController,
-          builder: (context, value, child) {
-            return ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: value * 15,
-                  sigmaY: value * 15,
-                ),
-                child: Container(
-                  height: kToolbarHeight + MediaQuery.of(context).padding.top,
-                  decoration: BoxDecoration(
-                    color: theme["cardBackground"]?.withOpacity(value * 0.5),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Colors.white.withOpacity(value * 0.1),
-                        Colors.white.withOpacity(value * 0.05),
-                      ],
-                    ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top Bar
+              _buildTopBar(context, authViewModel),
+
+              // Main Content with Gradient + BG Images
+              Container(
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color.fromARGB(255, 57, 146, 248),
+                      Color(0xFF7BB3F0),
+                      Colors.white,
+                    ],
+                    stops: [0.0, 0.6, 1.0],
                   ),
-                  child: AppBar(
-                    backgroundColor: Colors.transparent,
-                    elevation: 0,
-                    leading: IconButton(
-                      icon: Icon(Icons.menu, color: theme["textColor"]),
-                      onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                ),
+                child: Stack(
+                  children: [
+                    // 👇 Left BG Wave
+                    Positioned(
+                      left: 0,
+                      top: 210,
+                      child: Image.asset(
+                        "assets/promo_bg.png",
+
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                    actions: [
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          top: 8.0,
-                          bottom: 8.0,
-                          left: 8.0,
-                          right: 16.0,
-                        ),
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const ProfilePageView(),
-                              ),
-                            );
-                          },
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: Image.network(
-                              'https://randomuser.me/api/portraits/men/$_profileImageNumber.jpg',
-                              width: 35,
-                              height: 35,
-                              fit: BoxFit.cover,
-                              errorBuilder:
-                                  (context, error, stackTrace) => Icon(
-                                    Icons.person,
-                                    color: theme["textColor"],
-                                  ),
+
+                    // 👇 Right BG Wave
+                    Positioned(
+                      right: 0,
+                      top: 230,
+                      child: Image.asset(
+                        "assets/promo_right.png",
+
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+
+                    // 👇 Foreground Content
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 20),
+
+                        // Promotional Banner
+                        _buildPromoBanner(authViewModel),
+
+                        const SizedBox(height: 30),
+
+                        // White Container with Rounded Top
+                        Container(
+                          width: double.infinity,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.only(
+                              topLeft: Radius.circular(25),
+                              topRight: Radius.circular(25),
                             ),
                           ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 20),
+
+                              // Popular Services Title
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 20),
+                                child: Text(
+                                  'POPULAR SERVICES',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color.fromARGB(255, 73, 73, 73),
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                              ),
+
+                              const SizedBox(height: 15),
+
+                              // Service Icons
+                              _buildServiceIcons(),
+
+                              const SizedBox(height: 30),
+
+                              // Send Money Abroad Banner
+                              _buildSendMoneyBanner(),
+
+                              const SizedBox(height: 20),
+
+                              // Food Delivery Offers
+                              _buildFoodOffers(),
+
+                              const SizedBox(height: 20),
+
+                              // Transaction Section
+                              _buildTransactionSection(
+                                context,
+                                theme,
+                                transactionViewModel,
+                              ),
+
+                              const SizedBox(height: 20),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopBar(BuildContext context, AuthViewModel authViewModel) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      child: Row(
+        children: [
+          // Profile Avatar + Hello Name
+          GestureDetector(
+            onTap: () => _scaffoldKey.currentState?.openDrawer(),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.grey.shade300, width: 1),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Image.network(
+                      'https://randomuser.me/api/portraits/men/$_profileImageNumber.jpg',
+                      fit: BoxFit.cover,
+                      errorBuilder:
+                          (context, error, stackTrace) => const Icon(
+                            Icons.person,
+                            color: Colors.grey,
+                            size: 20,
+                          ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  "Hello ${authViewModel.userName ?? 'Ajay'}",
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const Spacer(),
+
+          // Top Right Icons
+          Row(
+            children: [
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.search, color: Colors.black54, size: 24),
+              ),
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(
+                  Icons.qr_code_scanner,
+                  color: Colors.black54,
+                  size: 24,
+                ),
+              ),
+              IconButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ProfilePageView(),
+                    ),
+                  );
+                },
+                icon: const Icon(
+                  Icons.notifications_outlined,
+                  color: Colors.black54,
+                  size: 24,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPromoBanner(AuthViewModel authViewModel) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: SizedBox(
+          height: 220,
+          child: Stack(
+            children: [
+              // Left side illustration
+              Positioned(
+                left: 0,
+                bottom: 0,
+                child: Image.asset(
+                  "assets/left.png",
+                  width: 120,
+                  height: 120,
+                  fit: BoxFit.contain,
+                ),
+              ),
+
+              // Right side illustration
+              Positioned(
+                right: -40,
+                bottom: 0,
+                child: Image.asset(
+                  "assets/right.png",
+                  width: 170,
+                  height: 100,
+                  fit: BoxFit.contain,
+                ),
+              ),
+
+              // Center Content
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 60,
+                    vertical: 30,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Fee dropped. Only for a limited time!',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        '10% OFF on Wallet top-up',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.bold,
+                          color: Color.fromARGB(255, 0, 0, 0),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(25),
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.3),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Load via credit card',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            SizedBox(width: 6),
+                            Icon(
+                              Icons.arrow_forward,
+                              color: Colors.white,
+                              size: 14,
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-            );
-          },
+            ],
+          ),
         ),
       ),
-      body: Stack(
+    );
+  }
+
+  Widget _buildServiceIcons() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: MediaQuery.of(context).size.height * 0.5,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.4, 0.7, 1.0],
-                  colors: [
-                    theme["buttonHighlight"]?.withOpacity(0.4) ??
-                        const Color(0xFF9747FF).withOpacity(0.4),
-                    theme["buttonHighlight"]?.withOpacity(0.2) ??
-                        const Color(0xFF8E9AFF).withOpacity(0.2),
-                    theme["buttonHighlight"]?.withOpacity(0.05) ??
-                        const Color(0xFF8E9AFF).withOpacity(0.05),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
+          _buildServiceIcon(
+            imagePath: 'assets/redbus.png',
+            label: 'RedBus',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => CitiesScreen()),
+              );
+            },
           ),
-          Positioned.fill(
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(
-                physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
+          _buildServiceIcon(
+            imagePath: 'assets/send-money-abroad.png',
+            label: 'Send money\nabroad',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder:
+                      (context) => ChangeNotifierProvider(
+                        create: (_) => SendMoneyViewModel(),
+                        child: const SendPageView(),
+                      ),
                 ),
-              ),
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                child: Column(
-                  children: [
-                    SizedBox(
-                      height:
-                          MediaQuery.of(context).padding.top + kToolbarHeight,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 16,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Hi, ${authViewModel.userName}👋",
-                            style: TextStyle(
-                              color: theme["textColor"],
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(24, 16, 24, 0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          "Select Option",
-                          style: TextStyle(
-                            color: theme["textColor"],
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    Container(
-                      height: MediaQuery.of(context).size.height * 0.15,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          FutureBuilder<bool>(
-                            future:
-                                Provider.of<AuthViewModel>(
-                                  context,
-                                  listen: false,
-                                ).canShowSendMoneyAbroad(),
-                            builder: (context, snapshot) {
-                              // Only show button if user is from India
-                              if (snapshot.hasData && snapshot.data == true) {
-                                return _buildActionButton(
-                                  context,
-                                  "Send Money Abroad",
-                                  FontAwesomeIcons.paperPlane,
-                                  theme,
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder:
-                                            (context) => ChangeNotifierProvider(
-                                              create:
-                                                  (_) => SendMoneyViewModel(),
-                                              child: const SendPageView(),
-                                            ),
-                                      ),
-                                    );
-                                  },
-                                );
-                              }
-                              // Return empty container if user is not from India
-                              return const SizedBox.shrink();
-                            },
-                          ), // ← THIS COMMA WAS MISSING!
-                          _buildActionButton(
-                            context,
-                            "Card Options",
-                            FontAwesomeIcons.creditCard,
-                            theme,
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder:
-                                      (context) => ChangeNotifierProvider(
-                                        create: (_) => CardViewModel(),
-                                        child: const CardView(),
-                                      ),
-                                ),
-                              );
-                            },
-                          ),
-                          _buildActionButton(
-                            context,
-                            "RedBus",
-                            FontAwesomeIcons.bus,
-                            theme,
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => CitiesScreen(),
-                                ),
-                              );
-                            },
-                          ),
-
-                          _buildActionButton(
-                            context,
-                            "E-Wallet",
-                            FontAwesomeIcons.earthAsia,
-                            theme,
-                            onPressed: () {
-                              handleKycNavigation(
-                                context: context,
-                                nextPage: ChangeNotifierProvider(
-                                  create:
-                                      (_) => InternationalTouristViewModel(),
-                                  child: const InternationalTouristView(),
-                                ),
-                              );
-                            },
-                          ),
-                          _buildActionButton(
-                            context,
-                            "Live Forex",
-                            FontAwesomeIcons.chartLine,
-                            theme,
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder:
-                                      (context) => ChangeNotifierProvider(
-                                        create: (_) => ForexRatesViewModel(),
-                                        child: const ForexRatesView(),
-                                      ),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildDashboardStats(context, theme),
-                    const SizedBox(height: 20),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: theme["cardBackground"],
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Colors.grey.withOpacity(0.2),
-                          width: 1,
-                        ),
-                      ),
-                      margin: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Column(
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(16, 16, 16, 12),
-                            child: Row(
-                              children: [
-                                Text(
-                                  "Recent Recipients",
-                                  style: TextStyle(
-                                    color: theme["textColor"],
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.only(
-                              left: 8,
-                              right: 8,
-                              bottom: 16,
-                            ),
-                            child: Row(
-                              children: [
-                                _buildRecipientItem(
-                                  "https://randomuser.me/api/portraits/men/32.jpg",
-                                  "John Doe",
-                                  theme,
-                                  onTap: () {},
-                                ),
-                                _buildRecipientItem(
-                                  "https://randomuser.me/api/portraits/women/44.jpg",
-                                  "Sarah Kim",
-                                  theme,
-                                  onTap: () {},
-                                ),
-                                _buildRecipientItem(
-                                  "https://randomuser.me/api/portraits/men/55.jpg",
-                                  "Mike Ross",
-                                  theme,
-                                  onTap: () {},
-                                ),
-                                _buildRecipientItem(
-                                  "https://randomuser.me/api/portraits/women/67.jpg",
-                                  "Emma Watson",
-                                  theme,
-                                  onTap: () {},
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildTransactionSection(
-                      context,
-                      theme,
-                      transactionViewModel,
-                    ),
-                    const SizedBox(height: 16),
-                  ],
+              );
+            },
+          ),
+          _buildServiceIcon(
+            imagePath: 'assets/e-sim.png',
+            label: 'E-sim',
+            onTap: () {
+              handleKycNavigation(
+                context: context,
+                nextPage: ChangeNotifierProvider(
+                  create: (_) => InternationalTouristViewModel(),
+                  child: const InternationalTouristView(),
                 ),
-              ),
+              );
+            },
+          ),
+          _buildServiceIcon(
+            imagePath: 'assets/create-card.png',
+            label: 'Card\nCompany',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder:
+                      (context) => ChangeNotifierProvider(
+                        create: (_) => CardViewModel(),
+                        child: const CardView(),
+                      ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildServiceIcon({
+    required String imagePath,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Image.asset(imagePath, width: 50, height: 50, fit: BoxFit.contain),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Colors.black87,
             ),
           ),
         ],
@@ -495,6 +552,149 @@ class _HomePageViewState extends State<HomePageView>
     );
   }
 
+  Widget _buildSendMoneyBanner() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFF4A90E2), Color(0xFF357ABD)],
+        ),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Earn Upto 5000 Credit Coins',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  '',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'Convenient Cash Transfer Anywhere Across WORLD',
+                  style: TextStyle(fontSize: 11, color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+          // Phone illustration placeholder
+          Container(
+            width: 60,
+            height: 80,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.phone_android,
+              color: Colors.white,
+              size: 30,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFoodOffers() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildOfferCard(
+              title: 'Biggies Burger',
+              discount: '20%',
+              color: const Color(0xFFE8F5E8),
+              textColor: Colors.green,
+            ),
+          ),
+          const SizedBox(width: 15),
+          Expanded(
+            child: _buildOfferCard(
+              title: 'Pizza Hut',
+              discount: '30%',
+              color: const Color(0xFFE8F4FD),
+              textColor: Colors.blue,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOfferCard({
+    required String title,
+    required String discount,
+    required Color color,
+    required Color textColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'UPTO',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: Colors.black54,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            discount,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: textColor,
+            ),
+          ),
+          const Text(
+            'OFF',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Colors.black54,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Keep existing methods
   Widget _buildTransactionSection(
     BuildContext context,
     Map<String, dynamic> theme,
@@ -544,11 +744,11 @@ class _HomePageViewState extends State<HomePageView>
           const SizedBox(height: 16),
           if (transactionViewModel.isLoading &&
               transactionViewModel.transactionResponse == null)
-            Center(child: CircularProgressIndicator()),
+            const Center(child: CircularProgressIndicator()),
           if (transactionViewModel.error != null)
             Text(
               'Error: ${transactionViewModel.error}',
-              style: TextStyle(color: Colors.red),
+              style: const TextStyle(color: Colors.red),
             ),
           if (transactionViewModel.transactionResponse != null)
             Column(
@@ -571,7 +771,6 @@ class _HomePageViewState extends State<HomePageView>
 
   Widget _buildApiTransactionItem(
     ApiTransaction transaction,
-
     DateFormat dateFormat,
     ThemeData theme,
   ) {
@@ -582,24 +781,22 @@ class _HomePageViewState extends State<HomePageView>
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: ListTile(
         title: Text(transaction.beneficiaryName),
-        subtitle: Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(dateFormat.format(transaction.createdAt)),
-              Chip(
-                label: Text(
-                  transaction.status.toLowerCase(),
-                  style: const TextStyle(color: Colors.white),
-                ),
-                backgroundColor: statusColor,
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(dateFormat.format(transaction.createdAt)),
+            Chip(
+              label: Text(
+                transaction.status.toLowerCase(),
+                style: const TextStyle(color: Colors.white),
               ),
-            ],
-          ),
+              backgroundColor: statusColor,
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
         ),
-        trailing: Container(
+        trailing: SizedBox(
           width: 120,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -752,7 +949,6 @@ class _HomePageViewState extends State<HomePageView>
     required VoidCallback onTap,
   }) {
     final theme = Provider.of<ThemeProvider>(context).themeConfig;
-
     return SizedBox(
       height: 50,
       child: ListTile(
@@ -767,309 +963,5 @@ class _HomePageViewState extends State<HomePageView>
         onTap: onTap,
       ),
     );
-  }
-
-  Widget _buildActionButton(
-    BuildContext context,
-    String label,
-    IconData icon,
-    Map<String, dynamic> theme, {
-    required VoidCallback onPressed,
-  }) {
-    final bool isSelected = _selectedActionButton == label;
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: SizedBox(
-          height: 100,
-          width: 50,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor:
-                  isSelected
-                      ? theme["buttonHighlight"]
-                      : theme["buttonBackground"],
-              foregroundColor: isSelected ? Colors.white : theme["textColor"],
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: Colors.grey.withOpacity(0.2), width: 1),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-            ),
-            onPressed: () {
-              setState(() => _selectedActionButton = label);
-              onPressed();
-            },
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                FaIcon(icon, size: 20),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected ? Colors.white : theme["textColor"],
-                      height: 1.1,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRecipientItem(
-    String imageUrl,
-    String name,
-    Map<String, dynamic> theme, {
-    required VoidCallback onTap,
-  }) {
-    final bool isSelected = _selectedRecipientName == name;
-    return Container(
-      width: 70,
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            setState(() => _selectedRecipientName = name);
-            onTap();
-          },
-          borderRadius: BorderRadius.circular(12),
-          splashColor: theme["glassEffect"],
-          highlightColor: theme["glassEffect"],
-          child: Column(
-            children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color:
-                        isSelected
-                            ? Colors.grey[500]
-                            : theme["textColor"]?.withOpacity(0.1) ??
-                                Colors.grey,
-                    width: isSelected ? 2 : 1.5,
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(25),
-                  child: Image.network(
-                    imageUrl,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (context, child, loadingProgress) {
-                      if (loadingProgress == null) return child;
-                      return Center(
-                        child: CircularProgressIndicator(
-                          color: theme["textColor"],
-                          value:
-                              loadingProgress.expectedTotalBytes != null
-                                  ? loadingProgress.cumulativeBytesLoaded /
-                                      loadingProgress.expectedTotalBytes!
-                                  : null,
-                        ),
-                      );
-                    },
-                    errorBuilder: (context, error, stackTrace) {
-                      return Icon(
-                        Icons.person,
-                        size: 25,
-                        color: theme["textColor"],
-                      );
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                name,
-                style: TextStyle(
-                  color: theme["textColor"],
-                  fontSize: 11,
-                  fontWeight: FontWeight.w400,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDashboardStats(
-    BuildContext context,
-    Map<String, dynamic> theme,
-  ) {
-    final dashboardVm = Provider.of<DashboardViewModel>(context);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: theme["cardBackground"],
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.withOpacity(0.2), width: 1),
-      ),
-      margin: const EdgeInsets.symmetric(horizontal: 24),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Transaction Summary",
-                style: TextStyle(
-                  color: theme["textColor"],
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              IconButton(
-                icon: Icon(
-                  Icons.calendar_today,
-                  size: 20,
-                  color: theme["textColor"],
-                ),
-                onPressed: () => _showDateRangePicker(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (dashboardVm.fromDate != null && dashboardVm.toDate != null)
-            Text(
-              "${DateFormat('MMM d, y').format(dashboardVm.fromDate!)} - ${DateFormat('MMM d, y').format(dashboardVm.toDate!)}",
-              style: TextStyle(color: theme["secondaryText"], fontSize: 12),
-            ),
-          const SizedBox(height: 16),
-          if (dashboardVm.isLoading)
-            const Center(child: CircularProgressIndicator())
-          else if (dashboardVm.error != null)
-            Text(dashboardVm.error!, style: TextStyle(color: Colors.red))
-          else if (dashboardVm.dashboardCount != null)
-            _buildStatsGrid(dashboardVm.dashboardCount!, theme)
-          else
-            Text(
-              "Select a date range to view stats",
-              style: TextStyle(color: theme["secondaryText"]),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatsGrid(DashboardCount count, Map<String, dynamic> theme) {
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 2,
-      childAspectRatio: 2.5,
-      crossAxisSpacing: 8,
-      mainAxisSpacing: 8,
-      children: [
-        _buildStatItem("Total", count.totalTransactions.toString(), theme),
-        _buildStatItem(
-          "Successful",
-          count.successfulTransactions.toString(),
-          theme,
-          isSuccess: true,
-        ),
-        _buildStatItem(
-          "Failed",
-          count.failedTransactions.toString(),
-          theme,
-          isError: true,
-        ),
-        _buildStatItem(
-          "Pending",
-          count.pendingTransactions.toString(),
-          theme,
-          isPending: true,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatItem(
-    String label,
-    String value,
-    Map<String, dynamic> theme, {
-    bool isSuccess = false,
-    bool isError = false,
-    bool isPending = false,
-  }) {
-    Color color;
-    if (isSuccess) {
-      color = Colors.green;
-    } else if (isError) {
-      color = Colors.red;
-    } else if (isPending) {
-      color = Colors.orange;
-    } else {
-      color = theme["textColor"] ?? Colors.black;
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.withOpacity(0.2)),
-      ),
-      padding: const EdgeInsets.all(8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            label,
-            style: TextStyle(color: theme["secondaryText"], fontSize: 12),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              color: color,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _showDateRangePicker(BuildContext context) async {
-    final dashboardVm = Provider.of<DashboardViewModel>(context, listen: false);
-    final initialFromDate =
-        dashboardVm.fromDate ??
-        DateTime.now().subtract(const Duration(days: 30));
-    final initialToDate = dashboardVm.toDate ?? DateTime.now();
-
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      initialDateRange: DateTimeRange(
-        start: initialFromDate,
-        end: initialToDate,
-      ),
-    );
-
-    if (picked != null) {
-      dashboardVm.setFromDate(picked.start);
-      dashboardVm.setToDate(picked.end);
-      dashboardVm.fetchDashboardCount();
-    }
   }
 }

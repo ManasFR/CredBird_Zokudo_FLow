@@ -10,9 +10,9 @@ import 'hyperge_kyc.dart';
 import 'package:credbird/viewmodel/authentication_provider.dart';
 
 class VerifyContactForm extends StatefulWidget {
-  final String? userHashId; // Add this parameter
+  final String? userHashId;
 
-  const VerifyContactForm({super.key, this.userHashId}); // Update constructor
+  const VerifyContactForm({super.key, this.userHashId});
 
   @override
   State<VerifyContactForm> createState() => _VerifyContactFormState();
@@ -178,7 +178,6 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
   }
 
   Future<void> _submitForm() async {
-    // Validate required fields
     if (firstNameController.text.isEmpty ||
         lastNameController.text.isEmpty ||
         preferredNameController.text.isEmpty ||
@@ -204,14 +203,12 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
       return;
     }
 
-    // Fetch auth token
     final token = await _fetchAuthToken();
     if (token == null) {
       debugPrint('Token Fetch Failed: Stopping form submission');
       return;
     }
 
-    // Load base_url and program_url from .env
     final baseUrl = dotenv.env['BASE_URL'];
     final programUrl = dotenv.env['PROGRAM_URL'];
 
@@ -225,7 +222,6 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
       return;
     }
 
-    // Prepare request body
     final Map<String, dynamic> requestBody = {
       'firstName': firstNameController.text,
       'lastName': lastNameController.text,
@@ -249,7 +245,6 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
       'clientCode': clientCodeController.text,
     };
 
-    // Print request body to terminal
     final postUrl =
         '$baseUrl/customer-service/$programUrl/api/v1/customerRegistration';
     final headers = {
@@ -264,7 +259,6 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
     debugPrint('Request body -');
     debugPrint(JsonEncoder.withIndent('  ').convert(requestBody));
 
-    // API call
     try {
       final response = await http.post(
         Uri.parse(postUrl),
@@ -272,56 +266,16 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
         body: jsonEncode(requestBody),
       );
 
-      // Print response body to terminal
       debugPrint('POST Response -');
       debugPrint('Status: ${response.statusCode}');
       debugPrint('Body: ${response.body}');
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        // Success: Parse response and extract userHashId
         try {
           final responseBody = jsonDecode(response.body);
           final userHashId = responseBody['userHashId']?.toString();
 
-          // Store response in Supabase
-          try {
-            final authViewModel = Provider.of<AuthViewModel>(
-              context,
-              listen: false,
-            );
-            final userEmail = authViewModel.userEmail;
-
-            if (userEmail != null && userEmail.isNotEmpty) {
-              await Supabase.instance.client
-                  .from('zokudo_customer_reg')
-                  .insert({
-                    'user_email': userEmail.trim().toLowerCase(),
-                    'user_hash_id': responseBody['userHashId']?.toString(),
-                    'wallet_id': responseBody['walletId']?.toString(),
-                    'total_execution_time':
-                        responseBody['totalExecutionTime']?.toString(),
-                    'kyc_status': responseBody['kycStatus']?.toString(),
-                    'success': responseBody['success'],
-                    'status': responseBody['status']?.toString(),
-                  });
-              debugPrint(
-                'Data stored in zokudo_customer_reg table for $userEmail',
-              );
-            } else {
-              debugPrint('Error: No user email found for storing in Supabase');
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Error: No user email found')),
-              );
-            }
-          } catch (e) {
-            debugPrint('Error storing data in Supabase: $e');
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('Error storing data: $e')));
-          }
-
           if (userHashId != null && userHashId.isNotEmpty) {
-            // Navigate to next screen with the userHashId from API response and prefill data
             Navigator.push(
               context,
               MaterialPageRoute(
@@ -334,7 +288,6 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
               ),
             );
           } else {
-            // Handle the case where userHashId is not in the response
             debugPrint('Error: User hash ID not found in API response');
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -349,7 +302,6 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
           ).showSnackBar(SnackBar(content: Text('Error parsing response: $e')));
         }
       } else {
-        // Error handling
         debugPrint('Error: ${response.statusCode} - ${response.body}');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -367,117 +319,273 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(20),
+    return Container(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(35)),
+      padding: EdgeInsets.zero,
       child: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Enter details for customer registration",
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+              "My Card",
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold, // ya FontWeight.w800
+                color: Colors.black87,
+                letterSpacing: 0.2, // thoda tight feel
+              ),
             ),
-            SizedBox(height: 16),
-            // Personal Details
-            Text(
-              "Personal Details",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+
+            SizedBox(height: 24),
+
+            // Personal Details Section
+            _buildSectionHeader("Personal Details"),
+            SizedBox(height: 20),
+            _dropdownField(
+              "",
+              titleController,
+              ["Mr", "Mrs"],
+              hint: "Mr/Mrs",
+              isRequired: true,
             ),
-            SizedBox(height: 8),
-            _dropdownField("Title", titleController, [
-              "Mr",
-              "Mrs",
-            ], hint: "Mr/Mrs"),
-            SizedBox(height: 16),
-            _textField("First Name", firstNameController),
-            SizedBox(height: 16),
-            _textField("Last Name", lastNameController),
-            SizedBox(height: 16),
-            _textField("Preferred Name", preferredNameController),
-            SizedBox(height: 16),
-            _textField("Birthday", birthdayController, hint: "YYYY-MM-DD"),
-            SizedBox(height: 16),
-            _textField("Gender", genderController, hint: "M/F"),
-            SizedBox(height: 16),
-            // Contact Details
-            Text(
-              "Contact Details",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: _textField(
+                    "",
+                    firstNameController,
+                    hint: "First Name",
+                    isRequired: true,
+                  ),
+                ),
+                SizedBox(width: 16),
+                Expanded(
+                  child: _textField(
+                    "",
+                    lastNameController,
+                    hint: "Last Name",
+                    isRequired: true,
+                  ),
+                ),
+              ],
             ),
-            SizedBox(height: 8),
-            _textField("Email", emailController),
-            SizedBox(height: 16),
+            SizedBox(height: 20),
             _textField(
-              "Mobile Country Code",
-              mobileCountryCodeController,
-              hint: "e.g. 91",
+              "",
+              preferredNameController,
+              hint: "Preferred Name",
+              isRequired: true,
             ),
-            SizedBox(height: 16),
+            SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: _textField(
+                    "",
+                    birthdayController,
+                    hint: "YYYY-MM-DD",
+                    isRequired: true,
+                  ),
+                ),
+                SizedBox(width: 16),
+                Expanded(
+                  child: _dropdownField(
+                    "",
+                    genderController,
+                    ["M", "F"],
+                    hint: "M/F",
+                    isRequired: true,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 32),
+
+            // Contact Details Section
+            _buildSectionHeader("Contact Details"),
+            SizedBox(height: 20),
+            _textField("", emailController, hint: "Email", isRequired: true),
+            SizedBox(height: 20),
+            Row(
+              children: [
+                SizedBox(
+                  width: 80,
+                  child: _textField(
+                    "",
+                    mobileCountryCodeController,
+                    hint: "91",
+                    isRequired: true,
+                  ),
+                ),
+                SizedBox(width: 16),
+                Expanded(
+                  child: _textField(
+                    "",
+                    mobileController,
+                    hint: "10-digit number",
+                    isRequired: true,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 32),
+
+            // Address Details Section
+            _buildSectionHeader("Address Details"),
+            SizedBox(height: 20),
             _textField(
-              "Mobile Number",
-              mobileController,
-              hint: "10-digit number",
+              "",
+              address1Controller,
+              hint: "Address 1",
+              isRequired: true,
             ),
-            SizedBox(height: 16),
-            // Address Details
-            Text(
-              "Address Details",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            SizedBox(height: 20),
+            _textField("", address2Controller, hint: "Address 2"),
+            SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: _textField(
+                    "",
+                    cityController,
+                    hint: "City",
+                    isRequired: true,
+                  ),
+                ),
+                SizedBox(width: 16),
+                Expanded(
+                  child: _textField(
+                    "",
+                    stateController,
+                    hint: "State",
+                    isRequired: true,
+                  ),
+                ),
+              ],
             ),
-            SizedBox(height: 8),
-            _textField("Address 1", address1Controller),
-            SizedBox(height: 16),
-            _textField("Address 2", address2Controller),
-            SizedBox(height: 16),
-            _textField("City", cityController),
-            SizedBox(height: 16),
-            _textField("State", stateController),
-            SizedBox(height: 16),
-            _textField("Country", countryController, hint: "e.g. India"),
-            SizedBox(height: 16),
-            _textField("Zip Code", zipCodeController),
-            SizedBox(height: 16),
-            // ID Details
-            Text(
-              "ID Details",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: _textField(
+                    "",
+                    countryController,
+                    hint: "e.g. India",
+                    isRequired: true,
+                  ),
+                ),
+                SizedBox(width: 16),
+                Expanded(
+                  child: _textField(
+                    "",
+                    zipCodeController,
+                    hint: "Zip Code",
+                    isRequired: true,
+                  ),
+                ),
+              ],
             ),
-            SizedBox(height: 8),
-            _dropdownField("ID Type", idTypeController, [
-              "Aadhar",
-              "PAN",
-              "Passport",
-            ], hint: "Aadhar/PAN/Passport"),
-            SizedBox(height: 16),
-            _textField("ID Number", idNumberController),
-            SizedBox(height: 16),
+            SizedBox(height: 32),
+
+            // ID Details Section
+            _buildSectionHeader("ID Details"),
+            SizedBox(height: 20),
+            _dropdownField(
+              "",
+              idTypeController,
+              ["Aadhar", "PAN", "Passport"],
+              hint: "Aadhar/PAN/Passport",
+              isRequired: true,
+            ),
+            SizedBox(height: 20),
             _textField(
-              "Country of Issue",
+              "",
+              idNumberController,
+              hint: "ID Number",
+              isRequired: true,
+            ),
+            SizedBox(height: 20),
+            _textField(
+              "",
               countryOfIssueController,
               hint: "e.g. India",
+              isRequired: true,
             ),
-            SizedBox(height: 16),
-            _textField(
-              "ID Expiry Date",
-              idExpiryDateController,
-              hint: "Optional",
-            ),
-            SizedBox(height: 16),
-            _textField("Client Code", clientCodeController, hint: "Optional"),
+            SizedBox(height: 20),
+            _textField("", idExpiryDateController, hint: "Optional"),
+            SizedBox(height: 20),
+            _textField("", clientCodeController, hint: "Optional"),
             SizedBox(height: 40),
+
+            // Action Buttons
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                OutlinedButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                  child: Text("Previous"),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      side: BorderSide(color: Colors.grey[300]!),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      "Previous",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ),
                 ),
-                ElevatedButton(onPressed: _submitForm, child: Text("Next")),
+                SizedBox(width: 16),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _submitForm,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color.fromARGB(255, 55, 161, 255),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 2,
+                    ),
+                    child: Text(
+                      "Next",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+      decoration: BoxDecoration(
+        color: const Color.fromARGB(255, 223, 240, 255),
+        borderRadius: BorderRadius.circular(0),
+        border: Border.all(color: const Color.fromARGB(255, 223, 240, 255)),
+      ),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: Colors.blue[800],
         ),
       ),
     );
@@ -488,15 +596,36 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
     TextEditingController controller, {
     String? hint,
     bool isPassword = false,
+    bool isRequired = false,
   }) {
-    return TextField(
-      controller: controller,
-      obscureText: isPassword,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: OutlineInputBorder(),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8), // Label hatane ke liye space adjust
+        TextField(
+          controller: controller,
+          obscureText: isPassword,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(color: Colors.grey[500], fontSize: 14),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[300]!),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[300]!),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.blue[500]!, width: 2),
+            ),
+            filled: true,
+            fillColor: Colors.grey[50],
+            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          ),
+        ),
+      ],
     );
   }
 
@@ -505,23 +634,51 @@ class _VerifyContactFormState extends State<VerifyContactForm> {
     TextEditingController controller,
     List<String> items, {
     String? hint,
+    bool isRequired = false,
   }) {
-    return DropdownButtonFormField<String>(
-      value: controller.text.isNotEmpty ? controller.text : null,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: OutlineInputBorder(),
-      ),
-      items:
-          items.map((String value) {
-            return DropdownMenuItem<String>(value: value, child: Text(value));
-          }).toList(),
-      onChanged: (String? newValue) {
-        setState(() {
-          controller.text = newValue ?? '';
-        });
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8), // Label hatane ke liye space adjust
+        DropdownButtonFormField<String>(
+          value:
+              controller.text.isNotEmpty && items.contains(controller.text)
+                  ? controller.text
+                  : null,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(color: Colors.grey[500], fontSize: 14),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[300]!),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[300]!),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.blue[500]!, width: 2),
+            ),
+            filled: true,
+            fillColor: Colors.grey[50],
+            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          ),
+          items:
+              items.map((String value) {
+                return DropdownMenuItem<String>(
+                  value: value,
+                  child: Text(value),
+                );
+              }).toList(),
+          onChanged: (String? newValue) {
+            setState(() {
+              controller.text = newValue ?? '';
+            });
+          },
+          icon: Icon(Icons.keyboard_arrow_down, color: Colors.grey[600]),
+        ),
+      ],
     );
   }
 }

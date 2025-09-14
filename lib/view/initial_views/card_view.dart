@@ -34,13 +34,29 @@ class CardView extends StatelessWidget {
     CardViewModel viewModel,
   ) {
     return AppBar(
-      title: const Text(
-        "My Virtual Card",
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
-      backgroundColor: Colors.transparent,
+      backgroundColor: Colors.blue, // image jaisa
       elevation: 0,
-      foregroundColor: theme["textColor"],
+      toolbarHeight: 80, // Default 56 se badhaya, adjust kar sakte ho
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back_ios),
+        onPressed: () => Navigator.pop(context),
+      ),
+      title: const Text(
+        "My card",
+        style: TextStyle(
+          fontWeight: FontWeight.w800,
+          fontSize: 20,
+          color: Colors.white,
+        ),
+      ),
+      actions: [
+        IconButton(icon: const Icon(Icons.search), onPressed: () {}),
+        IconButton(icon: const Icon(Icons.translate), onPressed: () {}),
+        IconButton(
+          icon: const Icon(Icons.notifications_none),
+          onPressed: () {},
+        ),
+      ],
     );
   }
 }
